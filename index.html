@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>શિવશક્તિ ગ્રાફિક્સ-અમરેલી. મો. 9979239095</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Hind+Vadodara:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{ --bg:#f6f8fc; --card:#ffffff; --text:#0b1220; --muted:#6b7890; --line:#e6e9ef; --brand:#0096C7; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:'Hind Vadodara',system-ui}
+  header{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);z-index:10}
+  .wrap{max-width:1200px;margin:auto;padding:16px}
+  h1{font-size:20px;margin:0}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .btn,.pick,.text,select,input[type="color"]{
+    padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--text)
+  }
+  .btn{background:var(--brand);color:#fff;border-color:var(--brand);cursor:pointer}
+  .grid{display:grid;grid-template-columns:1fr;gap:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .canvas-wrap{display:flex;justify-content:center;align-items:center;background:#fff;border:1px dashed var(--line);border-radius:14px;padding:8px;overflow:auto}
+  canvas{display:block;max-width:100%;height:auto;border-radius:10px}
+  .hide{display:none !important}
+  .brand-badge{
+    position: fixed; right: 14px; bottom: 14px; z-index: 20;
+    background: rgba(0,0,0,0.75); color: #fff; padding: 10px 14px;
+    border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 14px;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.25);
+  }
+  .brand-badge:hover{ background: rgba(0,0,0,0.9); }
+  .status{display:none}
+
+  /* NEW: Sub-heading style */
+  .subhead{
+    width:100%;
+    text-align:center;
+    font-weight:700;
+    font-size:18px;
+    color:var(--brand);
+    margin:2px 0 6px;
+    letter-spacing:.2px;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <h1>Create Image</h1>
+    </div>
+    <div class="wrap"><div id="status" class="status"></div></div>
+  </header>
+
+  <a class="brand-badge" href="tel:+919979239095" title="Call Shivshakti Graphics">Shivshakti Graphics • 9979239095</a>
+
+  <main class="wrap grid">
+    <section class="card">
+      <div class="row">
+        <!-- NEW: Heading above Upload Photo -->
+        <div class="subhead"> પરશુરામધામ-અમરેલી ડેઇલી દર્શન </div>
+
+        <!-- Hidden background picker (kept for future use) -->
+        <label class="pick hide">🖼️ Background
+          <input id="pickBg" type="file" accept="image/*" style="display:none">
+        </label>
+
+        <!-- Upload Photo -->
+        <label class="pick">📷 Upload Photo
+          <input id="pickPhoto" type="file" accept="image/*" style="display:none">
+        </label>
+
+        <input id="nameInput" class="text" type="text" placeholder="આજની તારીખ">
+        <label class="row" style="gap:6px">
+          <span>Color</span><input id="nameColor" type="color" value="#111111">
+        </label>
+
+        <label class="row" style="gap:6px">
+          <span>Export scale</span>
+          <select id="scaleSel">
+            <option value="1">1×</option>
+            <option value="2" selected>2×</option>
+            <option value="3">3×</option>
+            <option value="4">4×</option>
+          </select>
+        </label>
+        <button id="save" class="btn">📥 Download PNG</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="canvas-wrap">
+        <canvas id="c"></canvas>
+      </div>
+    </section>
+  </main>
+
+<script>
+/* ===== CONFIG (unchanged sizes) ===== */
+const CONFIG = {
+  w: 1080, h: 1080,
+  photo: { x: 539, y: 322, w: 500, h: 720, radius: 50 },
+  name: {
+    x: 32, y: 62, maxWidth: 500, fontSize: 30, weight: 600,
+    align: 'left', color: '#111111', fontFamily: "'Hind Vadodara', system-ui"
+  },
+  guides: false
+};
+
+const els = {
+  c: document.getElementById('c'),
+  pickBg: document.getElementById('pickBg'),
+  pickPhoto: document.getElementById('pickPhoto'),
+  nameInput: document.getElementById('nameInput'),
+  nameColor: document.getElementById('nameColor'),
+  scaleSel: document.getElementById('scaleSel'),
+  save: document.getElementById('save')
+};
+
+const ctx = els.c.getContext('2d');
+let bgImg = null;
+let photoImg = null;
+let nameText = '';
+
+function setCanvasSize(w,h){ els.c.width = w; els.c.height = h; }
+function loadImageFromFile(file){
+  return new Promise((res,rej)=>{
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = ()=>{ URL.revokeObjectURL(url); res(img); };
+    img.onerror = rej; img.src = url;
+  });
+}
+function loadImageFromURL(url){
+  return new Promise((res,rej)=>{
+    const img = new Image();
+    try{ if (/^https?:/i.test(url)) img.crossOrigin = 'anonymous'; }catch(e){}
+    img.onload = ()=>res(img);
+    img.onerror = ()=>rej(new Error('Image load failed: '+url));
+    img.src = url;
+  });
+}
+function drawRoundedRect(ctx, x,y,w,h,r){
+  const rr = Math.max(0, Math.min(r, Math.min(w,h)/2));
+  ctx.beginPath();
+  ctx.moveTo(x+rr, y);
+  ctx.lineTo(x+w-rr, y);
+  ctx.quadraticCurveTo(x+w, y, x+w, y+rr);
+  ctx.lineTo(x+w, y+h-rr);
+  ctx.quadraticCurveTo(x+w, y+h, x+w-rr, y+h);
+  ctx.lineTo(x+rr, y+h);
+  ctx.quadraticCurveTo(x, y+h, x, y+h-rr);
+  ctx.lineTo(x, y+rr);
+  ctx.quadraticCurveTo(x, y, x+rr, y);
+  ctx.closePath();
+}
+function drawImageCover(ctx, img, dx,dy,dW,dH){
+  const sW = img.naturalWidth || img.width;
+  const sH = img.naturalHeight || img.height;
+  const r = Math.max(dW/sW, dH/sH);
+  const sx = (sW*r - dW)/2/r, sy = (sH*r - dH)/2/r;
+  ctx.drawImage(img, sx, sy, dW/r, dH/r, dx, dy, dW, dH);
+}
+function fitFontSize(ctx, text, base, maxWidth, weight, family){
+  let size = base;
+  ctx.font = `${weight} ${size}px ${family}`;
+  while (ctx.measureText(text).width > maxWidth && size > 8){
+    size--; ctx.font = `${weight} ${size}px ${family}`;
+  }
+  return size;
+}
+
+function redraw(){
+  const {w,h,photo,name} = CONFIG;
+  setCanvasSize(w,h);
+  ctx.clearRect(0,0,w,h);
+
+  // Background (template or white)
+  if (bgImg) ctx.drawImage(bgImg, 0, 0, w, h);
+  else { ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,w,h); }
+
+  // Photo
+  if (photoImg){
+    ctx.save();
+    drawRoundedRect(ctx, photo.x, photo.y, photo.w, photo.h, photo.radius||0);
+    ctx.clip();
+    drawImageCover(ctx, photoImg, photo.x, photo.y, photo.w, photo.h);
+    ctx.restore();
+  }
+
+  // આજની તારીખ (or placeholder)
+  const nameTxt = nameText || 'આજની તારીખ';
+  const nSize = fitFontSize(ctx, nameTxt, name.fontSize, name.maxWidth, name.weight, name.fontFamily);
+  ctx.font = `${name.weight} ${nSize}px ${name.fontFamily}`;
+  ctx.fillStyle = name.color;
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = name.align;
+  ctx.save(); ctx.shadowColor='rgba(0,0,0,0.15)'; ctx.shadowBlur=6; ctx.shadowOffsetY=2;
+  ctx.fillText(nameTxt, name.x, name.y, name.maxWidth);
+  ctx.restore();
+}
+
+/* ===== Template auto-load (with cache-busting & variants) ===== */
+async function tryLoadTemplate(){
+  const ver = `?v=${Date.now()}`;
+  const candidates = [
+    'template.png','./template.png','Template.png','template.PNG','Template.PNG',
+    'assets/template.png','assets/Template.png'
+  ];
+  for (const raw of candidates){
+    const url = raw.includes('?') ? raw : (raw + ver);
+    try{
+      const img = await loadImageFromURL(url);
+      bgImg = img;
+      break;
+    }catch(e){}
+  }
+  redraw();
+}
+
+/* ===== Robust PNG download ===== */
+function downloadPNG(canvas, filename='banner-2400.png'){
+  function triggerDownload(url){
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    setTimeout(()=>{ a.click(); document.body.removeChild(a); }, 0);
+  }
+
+  try{
+    canvas.toBlob((blob)=>{
+      if(!blob){
+        const dataUrl = canvas.toDataURL('image/png');
+        triggerDownload(dataUrl);
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      triggerDownload(url);
+      setTimeout(()=>URL.revokeObjectURL(url), 1000);
+    }, 'image/png');
+  }catch(err){
+    const dataUrl = canvas.toDataURL('image/png');
+    triggerDownload(dataUrl);
+  }
+}
+
+els.pickPhoto.addEventListener('change', async e=>{
+  const f=e.target.files?.[0]; if(!f) return;
+  photoImg = await loadImageFromFile(f); redraw();
+});
+els.nameInput.addEventListener('input', e=>{ nameText = e.target.value; redraw(); });
+els.nameColor.addEventListener('input', e=>{ CONFIG.name.color = e.target.value; redraw(); });
+
+els.save.addEventListener('click', ()=>{
+  const scale = parseInt(els.scaleSel.value||'2',10);
+  const {w,h} = CONFIG;
+
+  const out = document.createElement('canvas'); out.width = w*scale; out.height = h*scale;
+  const octx = out.getContext('2d');
+  octx.imageSmoothingEnabled = true;
+  octx.imageSmoothingQuality = 'high';
+  octx.scale(scale, scale);
+
+  if (bgImg) octx.drawImage(bgImg, 0, 0, w, h);
+  else { octx.fillStyle='#ffffff'; octx.fillRect(0,0,w,h); }
+
+  if (photoImg){
+    octx.save();
+    drawRoundedRect(octx, CONFIG.photo.x, CONFIG.photo.y, CONFIG.photo.w, CONFIG.photo.h, CONFIG.photo.radius||0);
+    octx.clip();
+    drawImageCover(octx, photoImg, CONFIG.photo.x, CONFIG.photo.y, CONFIG.photo.w, CONFIG.photo.h);
+    octx.restore();
+  }
+
+  const n = CONFIG.name;
+  const txt = (nameText || 'આજની તારીખ');
+  let size = n.fontSize; octx.font = `${n.weight} ${size}px ${n.fontFamily}`;
+  while (octx.measureText(txt).width > n.maxWidth && size > 8){
+    size--; octx.font = `${n.weight} ${size}px ${n.fontFamily}`;
+  }
+  octx.fillStyle = n.color; octx.textBaseline='alphabetic'; octx.textAlign = n.align;
+  octx.save(); octx.shadowColor='rgba(0,0,0,0.15)'; octx.shadowBlur=6; octx.shadowOffsetY=2;
+  octx.fillText(txt, n.x, n.y, n.maxWidth);
+  octx.restore();
+
+  downloadPNG(out, 'banner-2400.png');
+});
+
+/* Init */
+window.addEventListener('load', tryLoadTemplate);
+</script>
+</body>
+</html>
